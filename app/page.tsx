@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { FaStar, FaRegStar, FaCheckCircle, FaSearch, FaMoon, FaSun, FaCalendarDay, FaSortAmountDown, FaSortAmountUp, FaBox } from "react-icons/fa";
+import { FaStar, FaRegStar, FaCheckCircle, FaSearch, FaMoon, FaSun, FaCalendarDay, FaSortAmountDown, FaSortAmountUp, FaBox, FaChartBar } from "react-icons/fa";
 import { Luckiest_Guy } from "next/font/google";
 const luckiestGuy = Luckiest_Guy({ subsets: ["latin"], weight: "400" });
 
@@ -53,7 +53,6 @@ export default function Home() {
     if (isThemeLoaded) localStorage.setItem("darkMode", darkMode.toString());
   }, [darkMode, isThemeLoaded]);
 
-  // ... (Funciones toggleCaptured, toggleFavorite, applyFilterAndSort, handleFilter, handleSort, handleDaily, handleSearch son las mismas) ...
   async function toggleCaptured(id: string, current: boolean) {
     const res = await fetch("/api/collection", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, captured: !current }) });
     setCollection(await res.json());
@@ -164,12 +163,15 @@ export default function Home() {
                       <div className={`text-xs font-bold mb-2 ${darkMode ? "text-gray-500" : "text-gray-400"}`}>#{id.padStart(3, "0")}</div>
                       <div className="relative mb-3">
                         <div className={`absolute inset-0 ${darkMode ? "bg-gradient-to-br from-cyan-500/10 to-purple-500/10" : "bg-gradient-to-br from-blue-200/30 to-purple-200/30"} rounded-full blur-xl scale-110 group-hover:scale-125 transition-transform duration-100`} />
-                        {/* IMÁGENES */}
+                        
                         <img
                           src={`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`}
                           alt={item.name}
                           className="relative w-28 h-28 mx-auto object-contain drop-shadow-lg group-hover:scale-110 transition-transform duration-100"
                           loading="lazy"
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).src = '/poke-muñeco.png';
+                          }}
                         />
                       </div>
                       <p className={`font-bold text-base capitalize ${darkMode ? "text-white" : "text-gray-900"} group-hover:${darkMode ? "text-cyan-400" : "text-blue-600"} transition-colors duration-75`}>{item.name}</p>
@@ -194,6 +196,10 @@ export default function Home() {
               <button onClick={() => setDarkMode(!darkMode)} className={`flex items-center gap-3 w-full text-left px-4 py-3 rounded-xl transition-all duration-75 ${darkMode ? "hover:bg-gray-700 hover:text-cyan-400" : "hover:bg-gray-100 hover:text-blue-600"}`}>{darkMode ? <FaSun className="text-yellow-400" /> : <FaMoon className="text-gray-600" />} <span className="font-medium">{darkMode ? "Modo Claro" : "Modo Oscuro"}</span></button>
               <button onClick={handleDaily} className={`flex items-center gap-3 w-full text-left px-4 py-3 rounded-xl transition-all duration-75 ${darkMode ? "hover:bg-gray-700 hover:text-cyan-400" : "hover:bg-gray-100 hover:text-blue-600"}`}><FaCalendarDay className={`${darkMode ? "text-purple-400" : "text-purple-600"}`} /> <span className="font-medium">Pokémon del día</span></button>
               <Link href="/items" className={`flex items-center gap-3 w-full text-left px-4 py-3 rounded-xl transition-all duration-75 ${darkMode ? "hover:bg-gray-700 hover:text-cyan-400" : "hover:bg-gray-100 hover:text-blue-600"}`}><FaBox className={`${darkMode ? "text-orange-400" : "text-orange-600"}`} /> <span className="font-medium">Dex de Objetos</span></Link>
+              <Link href="/stats" className={`flex items-center gap-3 w-full text-left px-4 py-3 rounded-xl transition-all duration-75 ${darkMode ? "hover:bg-gray-700 hover:text-cyan-400" : "hover:bg-gray-100 hover:text-blue-600"}`}>
+                <FaChartBar className={`${darkMode ? "text-green-400" : "text-green-600"}`} />
+                <span className="font-medium">Estadísticas</span>
+              </Link>
             </div>
           </div>
         )}
