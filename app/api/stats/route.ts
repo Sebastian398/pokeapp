@@ -9,18 +9,22 @@ export async function GET() {
     if (!resCol.ok) throw new Error('No se pudo obtener la colección');
     const collection = await resCol.json();
     
-    const capturedIds = Object.keys(collection.captured || {}).filter(id => collection.captured[id]);
+    // 🔧 FILTRAR SOLO LOS QUE SON TRUE (Pokémon realmente atrapados)
+    const capturedIds = Object.keys(collection.captured || {}).filter(id => collection.captured[id] === true);
     
-    // Inicializar contadores en 0
     const allTypes = ["normal", "fire", "water", "grass", "electric", "ice", "fighting", "poison", "ground", "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy"];
     const typeCounts: Record<string, number> = {};
     allTypes.forEach(t => typeCounts[t] = 0);
 
     if (capturedIds.length === 0) {
-      return NextResponse.json({ typeCounts });
+      return NextResponse.json({ 
+        typeCounts, 
+        totalCaptured: 0,
+        totalExisting: 1302 // Total aproximado de Pokémon existentes
+      });
     }
 
-    // 2. Obtener los tipos de los Pokémon atrapados en batches de 20
+    // 2. Obtener los tipos de los Pokémon atrapados
     const batchSize = 20;
     for (let i = 0; i < capturedIds.length; i += batchSize) {
       const batch = capturedIds.slice(i, i + batchSize);
@@ -48,7 +52,11 @@ export async function GET() {
       });
     }
 
-    return NextResponse.json({ typeCounts });
+    return NextResponse.json({ 
+      typeCounts, 
+      totalCaptured: capturedIds.length, // 🔧 Total REAL de Pokémon únicos atrapados
+      totalExisting: 1302
+    });
   } catch (error) {
     console.error("Error en API de stats:", error);
     return NextResponse.json({ error: "Error al calcular estadísticas" }, { status: 500 });
