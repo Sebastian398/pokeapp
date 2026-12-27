@@ -86,9 +86,17 @@ export default function StatsPage() {
     .sort((a, b) => b[1] - a[1]) : [];
 
   // Ordenar generaciones por cantidad descendente (solo las que tienen > 0)
-  const sortedGenerations = stats ? Object.entries(stats.generationCounts)
-    .filter(([_, count]) => count > 0)
-    .sort((a, b) => b[1] - a[1]) : [];
+  // 🔧 Orden natural por generación (Gen 1, Gen 2, Gen 3...)
+  const generationOrder = [
+    "Gen 1 (Kanto)", "Gen 2 (Johto)", "Gen 3 (Hoenn)", "Gen 4 (Sinnoh)",
+    "Gen 5 (Unova)", "Gen 6 (Kalos)", "Gen 7 (Alola)", "Gen 8 (Galar)", "Gen 9 (Paldea)"
+  ];
+
+const sortedGenerations = stats 
+  ? generationOrder
+      .filter(gen => stats.generationCounts[gen] > 0)
+      .map(gen => [gen, stats.generationCounts[gen]] as [string, number])
+  : [];
 
   return (
     <main 
