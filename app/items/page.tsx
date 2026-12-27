@@ -3,73 +3,78 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { FaArrowLeft, FaBox } from "react-icons/fa";
 
-interface PokeAPINameEntry { name: string; language: { name: string }; }
-interface PokeAPIEffectEntry { effect: string; short_effect: string; language: { name: string }; }
-interface PokeAPIItemDetail { name: string; names: PokeAPINameEntry[]; effect_entries: PokeAPIEffectEntry[]; sprites: { default: string | null }; }
-interface PokeAPIItemSummary { name: string; url: string; }
-interface PokeAPIItemList { count: number; results: PokeAPIItemSummary[]; }
-interface ItemData { name: string; sprite: string | null; description: string; }
+interface ItemData { 
+  name: string; 
+  sprite: string | null; 
+  description: string;
+  category: string;
+}
+
+const categoryNamesEs: Record<string, string> = {
+  'stat-boosts': 'Potenciador',
+  'effort-drop': 'Ala de Esfuerzo',
+  'medicine': 'Medicina',
+  'other': 'Especial',
+  'in-a-pinch': 'Emergencia',
+  'picky-healing': 'Curación Selectiva',
+  'type-protection': 'Protección de Tipo',
+  'bide': 'Reserva',
+  'hold': 'Objeto Equipable',
+  'choice': 'Elección',
+  'plates': 'Tabla',
+  'type-enhancement': 'Potenciador de Tipo',
+  'vitamins': 'Vitamina',
+  'healing': 'Curación',
+  'pp-recovery': 'Recuperar PP',
+  'revival': 'Revivir',
+  'status-cures': 'Curar Estado',
+  'evolution': 'Evolución',
+  'standard-balls': 'Poké Ball',
+  'mega-stones': 'Mega Piedra',
+  'memories': 'Memoria',
+  'z-crystals': 'Cristal Z',
+  'nature-mints': 'Menta',
+  'tera-shard': 'Fragmento Tera',
+  'held-items': 'Equipable',
+  'training': 'Entrenamiento',
+  'effort-training': 'Entrenamiento EV',
+  'berry': 'Baya',
+  'special-balls': 'Ball Especial',
+  'species-specific': 'Específico',
+  'loot': 'Tesoro',
+};
 
 export default function ItemsDexPage() {
   const [items, setItems] = useState<ItemData[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  
   const [darkMode, setDarkMode] = useState(true);
-  const [isThemeLoaded, setIsThemeLoaded] = useState(false); // 🔧 Nuevo estado
+  const [isThemeLoaded, setIsThemeLoaded] = useState(false);
 
-  // setTimeout evita el "cascading render"
   useEffect(() => {
     const saved = localStorage.getItem("darkMode");
     const timer = setTimeout(() => {
-      if (saved !== null) {
-        setDarkMode(saved === "true");
-      }
+      if (saved !== null) setDarkMode(saved === "true");
       setIsThemeLoaded(true);
     }, 0);
     return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
+    if (isThemeLoaded) {
+      localStorage.setItem("darkMode", darkMode.toString());
+      document.cookie = `poketheme=${darkMode ? "dark" : "light"}; path=/; max-age=31536000`;
+    }
+  }, [darkMode, isThemeLoaded]);
+
+  useEffect(() => {
     async function loadItems() {
       try {
         setLoading(true);
-        const resCount = await fetch("https://pokeapi.co/api/v2/item?limit=1");
-        if (!resCount.ok) throw new Error("No se pudo obtener la lista");
-        const dataCount: PokeAPIItemList = await resCount.json();
-        
-        const res = await fetch(`https://pokeapi.co/api/v2/item?limit=${dataCount.count}&offset=0`);
-        if (!res.ok) throw new Error("No se pudo obtener los objetos");
-        const data: PokeAPIItemList = await res.json();
-
-        const batchSize = 50;
-        const allDetails: ItemData[] = [];
-
-        for (let i = 0; i < data.results.length; i += batchSize) {
-          const batch = data.results.slice(i, i + batchSize);
-          const batchDetails = await Promise.all(
-            batch.map(async (item: PokeAPIItemSummary): Promise<ItemData | null> => {
-              try {
-                const resDetail = await fetch(item.url);
-                if (!resDetail.ok) return null;
-                const detail: PokeAPIItemDetail = await resDetail.json();
-
-                const flavorText = detail.effect_entries.find((e) => e.language.name === "es") || detail.effect_entries.find((e) => e.language.name === "en");
-                const spanishName = detail.names.find((n) => n.language.name === "es")?.name || detail.name;
-
-                return {
-                  name: spanishName,
-                  sprite: detail.sprites.default,
-                  description: flavorText ? flavorText.short_effect || flavorText.effect : "Sin descripción disponible.",
-                };
-              } catch {
-                return null;
-              }
-            })
-          );
-          allDetails.push(...batchDetails.filter((item): item is ItemData => item !== null));
-        }
-        setItems(allDetails);
+        const res = await fetch('/api/items');
+        if (!res.ok) throw new Error("Error al obtener los objetos");
+        const data = await res.json();
+        setItems(data);
       } catch (error) {
         console.error("Error cargando objetos:", error);
       } finally {
@@ -79,7 +84,9 @@ export default function ItemsDexPage() {
     loadItems();
   }, []);
 
-  const filteredItems = items.filter((item) => item.name.toLowerCase().includes(search.toLowerCase()));
+  const filteredItems = items.filter((item) =>
+    item.name.toLowerCase().includes(search.toLowerCase())
+  );
 
   return (
     <main 
@@ -93,7 +100,12 @@ export default function ItemsDexPage() {
           </Link>
           <div className="flex items-center gap-3">
             <FaBox className={`text-3xl ${darkMode ? "text-orange-400" : "text-orange-600"}`} />
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">Dex de Objetos</h1>
+            <div>
+              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">Dex de Objetos</h1>
+              <p className={`text-xs sm:text-sm ${darkMode ? "text-gray-400" : "text-gray-600"}`}>
+                {items.length} objetos competitivos
+              </p>
+            </div>
           </div>
         </div>
 
@@ -133,6 +145,13 @@ export default function ItemsDexPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <h3 className={`font-bold text-lg capitalize mb-1 ${darkMode ? "text-white" : "text-gray-900"}`}>{item.name}</h3>
+                    {item.category && (
+                      <span className={`inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full mb-2 ${
+                        darkMode ? "bg-orange-500/20 text-orange-300" : "bg-orange-100 text-orange-700"
+                      }`}>
+                        {categoryNamesEs[item.category] || item.category}
+                      </span>
+                    )}
                     <p className={`text-sm leading-relaxed ${darkMode ? "text-gray-300" : "text-gray-600"}`}>{item.description}</p>
                   </div>
                 </div>
