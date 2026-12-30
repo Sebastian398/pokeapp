@@ -5,6 +5,7 @@ import MovesTable from "./movesTable";
 import { MoveDetailed } from "@/types/move";
 import { JSX } from "react";
 import Link from "next/link";
+import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from "recharts";
 
 // Temas completos por tipo (gradientes, colores, glows)
 const typeThemes: Record<

@@ -4,11 +4,30 @@ import Link from "next/link";
 import { FaStar, FaRegStar, FaCheckCircle, FaSearch, FaMoon, FaSun, FaCalendarDay, FaSortAmountDown, FaSortAmountUp, FaBox, FaChartBar } from "react-icons/fa";
 import { Luckiest_Guy } from "next/font/google";
 import { GENERATIONS, getGenerationByPokemonId } from "@/lib/generations";
+
 const luckiestGuy = Luckiest_Guy({ subsets: ["latin"], weight: "400" });
 
 interface PokemonListItem { name: string; url: string; }
 type FilterType = "all" | "captured" | "favorites";
 type SortOrder = "asc" | "desc";
+
+// 🔧 Skeleton Loader
+function SkeletonCard({ darkMode }: { darkMode: boolean }) {
+  const bgClass = darkMode ? "bg-gray-700/50" : "bg-gray-200";
+  return (
+    <li className={`rounded-3xl p-4 border-2 ${darkMode ? "bg-gray-800/80 border-gray-700" : "bg-white/80 border-gray-200"}`}>
+      <div className={`h-3 w-12 mx-auto rounded mb-2 ${bgClass} animate-pulse`} />
+      <div className="relative mb-3">
+        <div className={`w-28 h-28 mx-auto rounded-full ${bgClass} animate-pulse`} />
+      </div>
+      <div className={`h-4 w-20 mx-auto rounded ${bgClass} animate-pulse`} />
+      <div className="flex justify-center gap-3 mt-3 pt-3 border-t border-gray-200/20">
+        <div className={`w-8 h-8 rounded-full ${bgClass} animate-pulse`} />
+        <div className={`w-8 h-8 rounded-full ${bgClass} animate-pulse`} />
+      </div>
+    </li>
+  );
+}
 
 export default function Home() {
   const [collection, setCollection] = useState<{ captured: Record<string, boolean>, favorites: Record<string, boolean> }>({ captured: {}, favorites: {} });
@@ -202,8 +221,13 @@ export default function Home() {
           </div>
         </div>
 
+        {/* 🔧 Skeleton loaders mientras carga */}
         {loading ? (
-          <div className="flex justify-center items-center py-20"><img src="/pokebola3.png" alt="Cargando" className="w-20 h-20 animate-spin" /></div>
+          <ul className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6">
+            {Array.from({ length: 18 }).map((_, i) => (
+              <SkeletonCard key={i} darkMode={darkMode} />
+            ))}
+          </ul>
         ) : filtered.length === 0 ? (
           <div className="text-center py-20"><div className="text-6xl mb-4">🔍</div><p className={`${darkMode ? "text-gray-400" : "text-gray-600"} text-lg font-medium`}>No se encontraron Pokémon</p><p className={`${darkMode ? "text-gray-500" : "text-gray-500"} text-sm mt-2`}>Intenta con otro nombre, región o filtro</p></div>
         ) : (
@@ -254,6 +278,11 @@ export default function Home() {
               <Link href="/stats" className={`flex items-center gap-3 w-full text-left px-4 py-3 rounded-xl transition-all duration-75 ${darkMode ? "hover:bg-gray-700 hover:text-cyan-400" : "hover:bg-gray-100 hover:text-blue-600"}`}>
                 <FaChartBar className={`${darkMode ? "text-green-400" : "text-green-600"}`} />
                 <span className="font-medium">Estadísticas</span>
+              </Link>
+              {/* 🔧 Botón Mi Equipo agregado */}
+              <Link href="/team" className={`flex items-center gap-3 w-full text-left px-4 py-3 rounded-xl transition-all duration-75 ${darkMode ? "hover:bg-gray-700 hover:text-cyan-400" : "hover:bg-gray-100 hover:text-blue-600"}`}>
+                <FaStar className={`${darkMode ? "text-pink-400" : "text-pink-600"}`} />
+                <span className="font-medium">Mi Equipo</span>
               </Link>
             </div>
           </div>
