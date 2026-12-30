@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { FaStar, FaRegStar, FaCheckCircle, FaSearch, FaMoon, FaSun, FaCalendarDay, FaSortAmountDown, FaSortAmountUp, FaBox, FaChartBar } from "react-icons/fa";
 import { Luckiest_Guy } from "next/font/google";
+import { GENERATIONS, getGenerationByPokemonId } from "@/lib/generations";
 const luckiestGuy = Luckiest_Guy({ subsets: ["latin"], weight: "400" });
 
 interface PokemonListItem { name: string; url: string; }
@@ -39,7 +40,6 @@ export default function Home() {
     load();
   }, []);
   
-  // setTimeout evita el "cascading render"
   useEffect(() => {
     const saved = localStorage.getItem("darkMode");
     const timer = setTimeout(() => {
@@ -50,7 +50,10 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (isThemeLoaded) localStorage.setItem("darkMode", darkMode.toString());
+    if (isThemeLoaded) {
+      localStorage.setItem("darkMode", darkMode.toString());
+      document.cookie = `poketheme=${darkMode ? "dark" : "light"}; path=/; max-age=31536000`;
+    }
   }, [darkMode, isThemeLoaded]);
 
   async function toggleCaptured(id: string, current: boolean) {
@@ -61,31 +64,68 @@ export default function Home() {
     const res = await fetch("/api/collection", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, favorite: !current }) });
     setCollection(await res.json());
   }
+
+  function getPokemonRegion(id: string): string | null {
+    const gen = getGenerationByPokemonId(parseInt(id));
+    return gen ? gen.name : null;
+  }
+
+  function getRegionFromSearch(query: string): string | null {
+    const normalized = query.toLowerCase().trim();
+    if (!normalized) return null;
+    
+    const matched = GENERATIONS.find(gen => 
+      gen.name.toLowerCase() === normalized || 
+      gen.name.toLowerCase().includes(normalized)
+    );
+    return matched ? matched.name : null;
+  }
+
   function applyFilterAndSort(filterType: FilterType, order: SortOrder, query: string = "") {
     let result = list;
-    if (filterType === "captured") result = list.filter((item) => collection.captured[item.url.split("/").at(-2)!]);
-    else if (filterType === "favorites") result = list.filter((item) => collection.favorites[item.url.split("/").at(-2)!]);
-    if (query) result = result.filter((item) => item.name.toLowerCase().includes(query.toLowerCase()));
+
+    const regionFromQuery = getRegionFromSearch(query);
+
+    if (regionFromQuery) {
+      result = result.filter((item) => {
+        const id = item.url.split("/").at(-2)!;
+        return getPokemonRegion(id) === regionFromQuery;
+      });
+    } else if (query) {
+      result = result.filter((item) => item.name.toLowerCase().includes(query.toLowerCase()));
+    }
+
+    if (filterType === "captured") result = result.filter((item) => collection.captured[item.url.split("/").at(-2)!]);
+    else if (filterType === "favorites") result = result.filter((item) => collection.favorites[item.url.split("/").at(-2)!]);
+
     result = [...result].sort((a, b) => {
       const idA = parseInt(a.url.split("/").at(-2)!);
       const idB = parseInt(b.url.split("/").at(-2)!);
       return order === "asc" ? idA - idB : idB - idA;
     });
+
     setFiltered(result);
   }
+
   function handleFilter(type: FilterType) {
     const newFilter = activeFilter === type ? "all" : type;
     setActiveFilter(newFilter);
     applyFilterAndSort(newFilter, sortOrder, search);
     setMenuOpen(false);
   }
+
   function handleSort() {
     const newOrder = sortOrder === "asc" ? "desc" : "asc";
     setSortOrder(newOrder);
     applyFilterAndSort(activeFilter, newOrder, search);
   }
+
   function handleDaily() { window.location.href = "/pokemon/daily"; setMenuOpen(false); }
-  function handleSearch(query: string) { setSearch(query); applyFilterAndSort(activeFilter, sortOrder, query); }
+
+  function handleSearch(query: string) {
+    setSearch(query);
+    applyFilterAndSort(activeFilter, sortOrder, query);
+  }
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -97,8 +137,8 @@ export default function Home() {
     return () => document.removeEventListener("click", handleClickOutside);
   }, [menuOpen]);
 
-  const capturedCount = Object.keys(collection.captured || {}).length;
-  const favoritesCount = Object.keys(collection.favorites || {}).length;
+  const capturedCount = Object.keys(collection.captured || {}).filter(id => collection.captured[id]).length;
+  const favoritesCount = Object.keys(collection.favorites || {}).filter(id => collection.favorites[id]).length;
 
   return (
     <main suppressHydrationWarning className={`${darkMode ? "bg-gradient-to-br from-slate-900 via-gray-900 to-slate-900 text-white" : "bg-gradient-to-br from-blue-50 via-white to-purple-50 text-gray-900"} min-h-screen ${isThemeLoaded ? 'transition-colors duration-75' : ''} relative overflow-hidden`}>
@@ -132,11 +172,27 @@ export default function Home() {
         </div>
 
         <div className="max-w-4xl mx-auto mb-6 sm:mb-8 space-y-4">
+          {/* Buscador inteligente */}
           <div className="relative">
             <FaSearch className={`absolute left-4 top-1/2 -translate-y-1/2 ${darkMode ? "text-gray-400" : "text-gray-500"} text-lg`} />
-            <input type="text" value={search} onChange={(e) => handleSearch(e.target.value)} placeholder="Buscar Pokémon por nombre..." className={`w-full pl-12 pr-4 py-3 rounded-2xl border-2 ${darkMode ? "bg-gray-800/80 border-gray-700 text-white placeholder-gray-500 focus:border-cyan-500" : "bg-white/80 border-gray-300 text-gray-900 placeholder-gray-400 focus:border-blue-500"} backdrop-blur-md shadow-lg focus:outline-none focus:ring-4 ${darkMode ? "focus:ring-cyan-500/20" : "focus:ring-blue-500/20"} transition-all duration-75 text-base`} />
+            <input 
+              type="text" 
+              value={search} 
+              onChange={(e) => handleSearch(e.target.value)} 
+              placeholder="Buscar por nombre o región (ej: Kanto, Johto, Hoenn)..." 
+              className={`w-full pl-12 pr-10 py-3 rounded-2xl border-2 ${darkMode ? "bg-gray-800/80 border-gray-700 text-white placeholder-gray-500 focus:border-cyan-500" : "bg-white/80 border-gray-300 text-gray-900 placeholder-gray-400 focus:border-blue-500"} backdrop-blur-md shadow-lg focus:outline-none focus:ring-4 ${darkMode ? "focus:ring-cyan-500/20" : "focus:ring-blue-500/20"} transition-all duration-75 text-base`} 
+            />
+            {search && (
+              <button
+                onClick={() => handleSearch("")}
+                className={`absolute right-4 top-1/2 -translate-y-1/2 ${darkMode ? "text-gray-400 hover:text-white" : "text-gray-500 hover:text-gray-900"} transition-colors`}
+              >
+                ✕
+              </button>
+            )}
           </div>
 
+          {/* Filtros de estado y orden */}
           <div className="grid grid-cols-3 gap-2 sm:flex sm:justify-center sm:gap-3 w-full max-w-lg mx-auto">
             <button onClick={() => handleFilter("captured")} className={`px-2 sm:px-6 py-2 sm:py-2.5 rounded-full font-bold text-[11px] sm:text-sm uppercase tracking-wider transition-all duration-75 shadow-md hover:scale-105 flex items-center justify-center gap-1 sm:gap-2 ${activeFilter === "captured" ? "bg-gradient-to-r from-green-500 to-emerald-600 text-white shadow-green-500/50" : darkMode ? "bg-gray-800 text-gray-300 border border-gray-700 hover:border-green-500" : "bg-white text-gray-700 border border-gray-300 hover:border-green-500"}`}><FaCheckCircle className="text-xs" /><span className="hidden sm:inline">Atrapados</span><span className="sm:hidden">Atrap.</span></button>
             <button onClick={() => handleFilter("favorites")} className={`px-2 sm:px-6 py-2 sm:py-2.5 rounded-full font-bold text-[11px] sm:text-sm uppercase tracking-wider transition-all duration-75 shadow-md hover:scale-105 flex items-center justify-center gap-1 sm:gap-2 ${activeFilter === "favorites" ? "bg-gradient-to-r from-yellow-400 to-amber-500 text-white shadow-yellow-500/50" : darkMode ? "bg-gray-800 text-gray-300 border border-gray-700 hover:border-yellow-500" : "bg-white text-gray-700 border border-gray-300 hover:border-yellow-500"}`}><FaStar className="text-xs" /><span className="hidden sm:inline">Favoritos</span><span className="sm:hidden">Fav.</span></button>
@@ -149,7 +205,7 @@ export default function Home() {
         {loading ? (
           <div className="flex justify-center items-center py-20"><img src="/pokebola3.png" alt="Cargando" className="w-20 h-20 animate-spin" /></div>
         ) : filtered.length === 0 ? (
-          <div className="text-center py-20"><div className="text-6xl mb-4">🔍</div><p className={`${darkMode ? "text-gray-400" : "text-gray-600"} text-lg font-medium`}>No se encontraron Pokémon</p></div>
+          <div className="text-center py-20"><div className="text-6xl mb-4">🔍</div><p className={`${darkMode ? "text-gray-400" : "text-gray-600"} text-lg font-medium`}>No se encontraron Pokémon</p><p className={`${darkMode ? "text-gray-500" : "text-gray-500"} text-sm mt-2`}>Intenta con otro nombre, región o filtro</p></div>
         ) : (
           <ul className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6">
             {filtered.map((item) => {
@@ -163,7 +219,6 @@ export default function Home() {
                       <div className={`text-xs font-bold mb-2 ${darkMode ? "text-gray-500" : "text-gray-400"}`}>#{id.padStart(3, "0")}</div>
                       <div className="relative mb-3">
                         <div className={`absolute inset-0 ${darkMode ? "bg-gradient-to-br from-cyan-500/10 to-purple-500/10" : "bg-gradient-to-br from-blue-200/30 to-purple-200/30"} rounded-full blur-xl scale-110 group-hover:scale-125 transition-transform duration-100`} />
-                        
                         <img
                           src={`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`}
                           alt={item.name}

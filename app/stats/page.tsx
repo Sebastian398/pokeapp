@@ -47,7 +47,7 @@ const typeGradients: Record<string, string> = {
   fairy: "from-pink-300 to-rose-500"
 };
 
-// 🎨 Iconos de react-icons para cada tipo
+// Iconos de react-icons para cada tipo
 const typeIcons: Record<string, React.ReactNode> = {
   normal: <FaStar className="w-6 h-6 text-white" />,
   fire: <FaFire className="w-6 h-6 text-white" />,
@@ -69,7 +69,7 @@ const typeIcons: Record<string, React.ReactNode> = {
   fairy: <FaMagic className="w-6 h-6 text-white" />
 };
 
-// 📊 Total aproximado de Pokémon por tipo (hasta Gen 9)
+// Total aproximado de Pokémon por tipo (hasta Gen 9)
 const typeTotals: Record<string, number> = {
   normal: 130, fire: 85, water: 155, electric: 85,
   grass: 115, ice: 60, fighting: 85, poison: 75,
@@ -85,7 +85,7 @@ interface StatsData {
   totalExisting: number;
 }
 
-// 🎯 Hook para animación de conteo
+// Hook para animación de conteo
 function useCountUp(target: number, duration: number = 1500, start: boolean = true) {
   const [count, setCount] = useState(0);
   const startTimeRef = useRef<number | null>(null);
