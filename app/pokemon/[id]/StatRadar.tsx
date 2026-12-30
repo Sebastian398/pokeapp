@@ -1,6 +1,6 @@
 "use client";
 import { 
-  Radar, RadarChart, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer 
+  Radar, RadarChart, PolarGrid, PolarAngleAxis, ResponsiveContainer 
 } from "recharts";
 
 interface RadarDataPoint {
@@ -13,17 +13,14 @@ export default function StatRadar({ data, color }: { data: RadarDataPoint[]; col
     <div className="w-full h-72 sm:h-80">
       <ResponsiveContainer width="100%" height="100%">
         <RadarChart cx="50%" cy="50%" outerRadius="65%" data={data}>
-          {/* Sin telaraña: solo círculos de referencia sutiles */}
-          <PolarRadiusAxis
-            angle={90}
-            domain={[0, 200]}
-            tick={false}
-            axisLine={false}
-            stroke="#E5E7EB"
-            strokeOpacity={0.5}
+          {/* 🔧 Hexágono exterior + 6 líneas radiales */}
+          <PolarGrid 
+            gridType="polygon"
+            stroke="#D1D5DB"
+            strokeOpacity={0.8}
           />
           
-          {/* Ejes hacia cada vértice con valores integrados */}
+          {/* Etiquetas de cada estadística con su valor */}
           <PolarAngleAxis
             dataKey="stat"
             tickLine={false}
