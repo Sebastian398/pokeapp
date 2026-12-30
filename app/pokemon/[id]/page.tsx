@@ -5,7 +5,7 @@ import MovesTable from "./movesTable";
 import { MoveDetailed } from "@/types/move";
 import { JSX } from "react";
 import Link from "next/link";
-import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from "recharts";
+import StatRadar from "./StatRadar";
 
 // Temas completos por tipo (gradientes, colores, glows)
 const typeThemes: Record<
@@ -60,6 +60,22 @@ export default async function PokemonDetail(props: { params: Promise<{ id: strin
   const primaryType = pokemon.types[0]?.type.name || "normal";
   const theme = typeThemes[primaryType] || defaultTheme;
 
+    // Color del radar según tipo primario
+    const radarColorMap: Record<string, string> = {
+      "bg-gray-500": "#6B7280", "bg-red-500": "#EF4444", "bg-blue-500": "#3B82F6",
+      "bg-yellow-500": "#EAB308", "bg-green-500": "#22C55E", "bg-cyan-500": "#06B6D4",
+      "bg-purple-500": "#A855F7", "bg-pink-500": "#EC4899", "bg-indigo-600": "#4F46E5",
+      "bg-amber-600": "#D97706", "bg-slate-500": "#64748B", "bg-red-700": "#B91C1C",
+      "bg-amber-700": "#B45309", "bg-purple-700": "#7E22CE", "bg-indigo-300": "#A5B4FC",
+      "bg-lime-500": "#84CC16", "bg-yellow-700": "#A16207", "bg-gray-700": "#374151",
+      "bg-pink-300": "#F9A8D4", "bg-pink-400": "#F472B6", "bg-cyan-400": "#22D3EE",
+      "bg-gray-400": "#9CA3AF", "bg-orange-500": "#F97316", "bg-sky-500": "#0EA5E9",
+      "bg-yellow-400": "#FACC15", "bg-emerald-600": "#059669", "bg-amber-500": "#F59E0B",
+      "bg-red-600": "#DC2626", "bg-purple-600": "#9333EA", "bg-lime-400": "#A3E635",
+      "bg-yellow-600": "#CA8A04", "bg-indigo-500": "#6366F1", "bg-gray-600": "#4B5563"
+    };
+    const radarColor = radarColorMap[theme.accent] || "#3B82F6"; 
+  
   let species;
   try {
     const resSpecies = await fetch(`https://pokeapi.co/api/v2/pokemon-species/${id}`);
@@ -132,6 +148,16 @@ export default async function PokemonDetail(props: { params: Promise<{ id: strin
 
   const totalStats = pokemon.stats.reduce((acc, s) => acc + s.base_stat, 0);
 
+  const radarData = pokemon.stats.map((s) => ({
+    stat: s.stat.name === "hp" ? "HP" : 
+          s.stat.name === "attack" ? "Atk" :
+          s.stat.name === "defense" ? "Def" :
+          s.stat.name === "special-attack" ? "Sp. Atk" :
+          s.stat.name === "special-defense" ? "Sp. Def" :
+          "Spd",
+    value: s.base_stat
+  }));
+
   return (
     <main className={`min-h-screen bg-gradient-to-br ${theme.bg} relative overflow-hidden`}>
       <div className={`absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] ${theme.glow} blur-3xl pointer-events-none`} />
@@ -180,6 +206,7 @@ export default async function PokemonDetail(props: { params: Promise<{ id: strin
                   </span>
                 ))}
               </div>
+          
             </div>
           </div>
 
@@ -237,34 +264,9 @@ export default async function PokemonDetail(props: { params: Promise<{ id: strin
           <AbilityList abilities={pokemon.abilities} />
         </SectionCard>
 
-        {/* 📊 Estadísticas con colores según el valor */}
+               {/* 📊 Estadísticas con Radar */}
         <SectionCard title="Estadísticas Base" icon="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" theme={theme}>
-          <ul className="space-y-3">
-            {pokemon.stats.map((s) => {
-              const percentage = Math.min(s.base_stat, 200) / 2;
-              const barColor = getStatBarColor(s.base_stat);
-              return (
-                <li key={s.stat.name}>
-                  <div className="flex justify-between items-center mb-1.5">
-                    <span className="capitalize font-semibold text-gray-800 text-sm">
-                      {s.stat.name.replace("-", " ")}
-                    </span>
-                    <span className="font-bold text-black text-sm tabular-nums">
-                      {s.base_stat}
-                    </span>
-                  </div>
-                  <div className="w-full bg-gray-200/70 rounded-full h-3 overflow-hidden shadow-inner">
-                    <div
-                      className={`h-full rounded-full ${barColor} transition-all duration-1000 shadow-sm relative overflow-hidden`}
-                      style={{ width: `${percentage}%` }}
-                    >
-                      <div className="absolute inset-0 bg-gradient-to-b from-white/30 to-transparent" />
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <StatRadar data={radarData} color={radarColor} />
           <div className="mt-4 pt-4 border-t border-gray-200 flex justify-between items-center">
             <span className={`font-bold ${theme.text}`}>Total</span>
             <span className="text-2xl font-extrabold text-black tabular-nums">
