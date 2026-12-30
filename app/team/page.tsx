@@ -1,13 +1,15 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
-import { FaArrowLeft, FaPlus, FaTrash, FaShieldAlt, FaBolt, FaSearch } from "react-icons/fa";
+import { FaArrowLeft, FaPlus, FaTrash, FaShieldAlt, FaBolt, FaSearch, FaLightbulb, FaExclamationTriangle } from "react-icons/fa";
+import Swal from "sweetalert2";
 
 interface TeamPokemon {
   id: string;
   name: string;
   types: string[];
   sprite: string;
+  abilities: string[];
 }
 
 interface TeamAnalysis {
@@ -15,6 +17,7 @@ interface TeamAnalysis {
   resistances: { type: string; multiplier: number }[];
   immunities: string[];
   typeCoverage: string[];
+  tips: { text: string; suggestion?: { name: string; sprite: string; reason: string } }[];
 }
 
 interface SearchPokemon {
@@ -22,6 +25,7 @@ interface SearchPokemon {
   name: string;
   types: string[];
   sprite: string;
+  abilities: string[];
 }
 
 interface PokemonSummary {
@@ -69,6 +73,122 @@ const typeChart: Record<string, Record<string, number>> = {
 
 const allTypes = Object.keys(typeChart);
 
+// 🔧 Pokémon sugeridos por tipo (los mejores competitivos de cada tipo)
+const suggestedPokemonByType: Record<string, { name: string; id: string }[]> = {
+  fire:     [{ name: "Heatran", id: "485" }, { name: "Volcarona", id: "637" }, { name: "Arcanine", id: "59" }],
+  water:    [{ name: "Toxapex", id: "748" }, { name: "Swampert", id: "260" }, { name: "Gyarados", id: "130" }],
+  grass:    [{ name: "Rillaboom", id: "812" }, { name: "Kartana", id: "798" }, { name: "Ferrothorn", id: "598" }],
+  electric: [{ name: "Zapdos", id: "145" }, { name: "Tapu Koko", id: "785" }, { name: "Magnezone", id: "462" }],
+  ice:      [{ name: "Weavile", id: "461" }, { name: "Glaceon", id: "471" }, { name: "Lapras", id: "131" }],
+  fighting: [{ name: "Lucario", id: "448" }, { name: "Conkeldurr", id: "534" }, { name: "Breloom", id: "286" }],
+  poison:   [{ name: "Toxapex", id: "748" }, { name: "Gengar", id: "94" }, { name: "Nidoking", id: "34" }],
+  ground:   [{ name: "Garchomp", id: "445" }, { name: "Landorus", id: "645" }, { name: "Excadrill", id: "530" }],
+  flying:   [{ name: "Tornadus", id: "641" }, { name: "Dragonite", id: "149" }, { name: "Corviknight", id: "823" }],
+  psychic:  [{ name: "Alakazam", id: "65" }, { name: "Metagross", id: "376" }, { name: "Gardevoir", id: "282" }],
+  bug:      [{ name: "Scizor", id: "212" }, { name: "Volcarona", id: "637" }, { name: "Heracross", id: "214" }],
+  rock:     [{ name: "Tyranitar", id: "248" }, { name: "Aerodactyl", id: "142" }, { name: "Lycanroc", id: "745" }],
+  ghost:    [{ name: "Gengar", id: "94" }, { name: "Dragapult", id: "887" }, { name: "Mimikyu", id: "778" }],
+  dragon:   [{ name: "Dragonite", id: "149" }, { name: "Garchomp", id: "445" }, { name: "Hydreigon", id: "635" }],
+  dark:     [{ name: "Tyranitar", id: "248" }, { name: "Bisharp", id: "625" }, { name: "Hydreigon", id: "635" }],
+  steel:    [{ name: "Metagross", id: "376" }, { name: "Scizor", id: "212" }, { name: "Ferrothorn", id: "598" }],
+  fairy:    [{ name: "Clefable", id: "36" }, { name: "Tapu Fini", id: "788" }, { name: "Sylveon", id: "700" }],
+  normal:   [{ name: "Snorlax", id: "143" }, { name: "Porygon-Z", id: "474" }, { name: "Blissey", id: "242" }],
+};
+
+// 🔧 Genera consejos con sugerencias de Pokémon
+function generateTips(
+  analysis: Omit<TeamAnalysis, "tips">,
+  team: TeamPokemon[]
+): { text: string; suggestion?: { name: string; sprite: string; reason: string } }[] {
+  const tips: { text: string; suggestion?: { name: string; sprite: string; reason: string } }[] = [];
+  const teamTypeSet = new Set(team.flatMap(p => p.types));
+
+  // 1. Debilidades críticas (x4)
+  const criticalWeaknesses = analysis.weaknesses.filter(w => w.multiplier >= 4);
+  if (criticalWeaknesses.length > 0) {
+    const weakness = criticalWeaknesses[0];
+    const suggested = suggestedPokemonByType[weakness.type]?.[0];
+    tips.push({
+      text: `⚠️ Tu equipo tiene debilidad x4 a ${typeNamesEs[weakness.type] || weakness.type}. Necesitas un Pokémon que resista este tipo.`,
+      suggestion: suggested ? {
+        name: suggested.name,
+        sprite: `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${suggested.id}.png`,
+        reason: `Resiste tipo ${typeNamesEs[weakness.type]}`
+      } : undefined
+    });
+  }
+
+  // 2. Debilidades x2 importantes
+  const normalWeaknesses = analysis.weaknesses.filter(w => w.multiplier === 2);
+  if (normalWeaknesses.length > 0 && criticalWeaknesses.length === 0) {
+    const weakness = normalWeaknesses[0];
+    const suggested = suggestedPokemonByType[weakness.type]?.[0];
+    tips.push({
+      text: `⚡ Tu equipo es débil a ${typeNamesEs[weakness.type] || weakness.type} (x2).`,
+      suggestion: suggested ? {
+        name: suggested.name,
+        sprite: `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${suggested.id}.png`,
+        reason: `Contrarresta tipo ${typeNamesEs[weakness.type]}`
+      } : undefined
+    });
+  }
+
+  // 3. Cobertura de tipos baja
+  if (analysis.typeCoverage.length < 8 && team.length >= 3) {
+    // Sugerir un tipo que falte
+    const missingTypes = allTypes.filter(t => !teamTypeSet.has(t));
+    if (missingTypes.length > 0) {
+      const suggestedType = missingTypes[Math.floor(Math.random() * Math.min(3, missingTypes.length))];
+      const suggested = suggestedPokemonByType[suggestedType]?.[0];
+      tips.push({
+        text: `🎯 Tu equipo cubre pocos tipos (${analysis.typeCoverage.length}). Añade diversidad ofensiva.`,
+        suggestion: suggested ? {
+          name: suggested.name,
+          sprite: `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${suggested.id}.png`,
+          reason: `Aporta tipo ${typeNamesEs[suggestedType]}`
+        } : undefined
+      });
+    }
+  }
+
+  // 4. Tipos repetidos
+  const typeCount: Record<string, number> = {};
+  team.forEach(p => p.types.forEach(t => { typeCount[t] = (typeCount[t] || 0) + 1; }));
+  const repeatedTypes = Object.entries(typeCount).filter(([_, count]) => count >= 2);
+  if (repeatedTypes.length > 0) {
+    const types = repeatedTypes.map(([t]) => typeNamesEs[t] || t).join(", ");
+    tips.push({
+      text: `🔄 Tienes varios Pokémon de tipo ${types}. Esto crea debilidades compartidas.`,
+    });
+  }
+
+  // 5. Inmunidades destacadas
+  if (analysis.immunities.length >= 2) {
+    tips.push({
+      text: `🛡️ ¡Excelente! Tu equipo tiene ${analysis.immunities.length} inmunidades. Aprovéchalas en batalla.`,
+    });
+  }
+
+  // 6. Equipo completo y diverso
+  if (team.length === 6) {
+    const uniqueTypes = new Set(team.flatMap(p => p.types)).size;
+    if (uniqueTypes >= 10) {
+      tips.push({ text: `⭐ ¡Gran diversidad! Tu equipo cubre ${uniqueTypes} tipos diferentes.` });
+    } else {
+      tips.push({ text: `💡 Podrías mejorar la diversidad de tipos para cubrir más amenazas.` });
+    }
+  }
+
+  // 7. Sin resistencias
+  if (analysis.resistances.length === 0 && team.length > 0) {
+    tips.push({
+      text: `💡 Tu equipo no tiene resistencias claras. Considera añadir Pokémon defensivos como Blissey o Toxapex.`,
+    });
+  }
+
+  return tips.length > 0 ? tips : [{ text: "✅ ¡Tu equipo parece equilibrado!" }];
+}
+
 export default function TeamPage() {
   const [team, setTeam] = useState<TeamPokemon[]>([]);
   const [search, setSearch] = useState("");
@@ -78,8 +198,6 @@ export default function TeamPage() {
   const [analysis, setAnalysis] = useState<TeamAnalysis | null>(null);
   const [darkMode, setDarkMode] = useState(true);
   const [isThemeLoaded, setIsThemeLoaded] = useState(false);
-  
-  // 🔧 Lista completa de Pokémon (cargada una sola vez)
   const [allPokemonList, setAllPokemonList] = useState<PokemonSummary[]>([]);
   const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -99,7 +217,6 @@ export default function TeamPage() {
     }
   }, [darkMode, isThemeLoaded]);
 
-  // 🔧 Cargar equipo guardado
   useEffect(() => {
     const saved = localStorage.getItem("pokemonTeam");
     if (saved) {
@@ -107,13 +224,10 @@ export default function TeamPage() {
         const parsed = JSON.parse(saved) as TeamPokemon[];
         const timer = setTimeout(() => setTeam(parsed), 0);
         return () => clearTimeout(timer);
-      } catch {
-        // Ignorar error
-      }
+      } catch {}
     }
   }, []);
 
-  // 🔧 Cargar lista completa de Pokémon una sola vez
   useEffect(() => {
     async function loadPokemonList() {
       try {
@@ -129,7 +243,6 @@ export default function TeamPage() {
     loadPokemonList();
   }, []);
 
-  // Guardar equipo
   useEffect(() => {
     if (team.length > 0) {
       localStorage.setItem("pokemonTeam", JSON.stringify(team));
@@ -138,7 +251,6 @@ export default function TeamPage() {
     }
   }, [team]);
 
-  // 🔧 Búsqueda local en la lista completa (sin límite de Kanto)
   useEffect(() => {
     if (searchTimeoutRef.current) {
       clearTimeout(searchTimeoutRef.current);
@@ -153,11 +265,9 @@ export default function TeamPage() {
       setLoading(true);
       try {
         const query = search.toLowerCase().trim();
-        
-        // Filtrar localmente en la lista completa
         const matched = allPokemonList.filter((p) => 
           p.name.toLowerCase().includes(query)
-        ).slice(0, 12); // Máximo 12 resultados para no saturar
+        ).slice(0, 12);
 
         if (matched.length === 0) {
           const timer = setTimeout(() => {
@@ -167,7 +277,6 @@ export default function TeamPage() {
           return () => clearTimeout(timer);
         }
 
-        // Obtener detalles solo de los filtrados
         const details = await Promise.all(
           matched.map(async (p) => {
             try {
@@ -181,6 +290,9 @@ export default function TeamPage() {
                 sprite: detail.sprites.other?.["official-artwork"]?.front_default 
                   || detail.sprites.front_default 
                   || "",
+                abilities: detail.abilities.map((a: { ability: { name: string } }) => 
+                  a.ability.name.replace(/-/g, " ")
+                ),
               } as SearchPokemon;
             } catch {
               return null;
@@ -209,7 +321,6 @@ export default function TeamPage() {
     };
   }, [search, allPokemonList]);
 
-  // 🔧 Análisis del equipo
   useEffect(() => {
     const timer = setTimeout(() => {
       if (team.length === 0) {
@@ -250,22 +361,28 @@ export default function TeamPage() {
       weaknesses.sort((a, b) => b.multiplier - a.multiplier);
       resistances.sort((a, b) => a.multiplier - b.multiplier);
 
+      const tips = generateTips(
+        { weaknesses, resistances, immunities, typeCoverage: Array.from(typeCoverage) },
+        team
+      );
+
       setAnalysis({ 
         weaknesses, 
         resistances, 
         immunities, 
-        typeCoverage: Array.from(typeCoverage) 
+        typeCoverage: Array.from(typeCoverage),
+        tips
       });
     }, 0);
 
     return () => clearTimeout(timer);
   }, [team]);
 
-  function addPokemon(id: string, name: string, types: string[], sprite: string) {
+  function addPokemon(id: string, name: string, types: string[], sprite: string, abilities: string[]) {
     if (team.length >= 6) return;
     if (team.some(p => p.id === id)) return;
 
-    setTeam(prev => [...prev, { id, name, types, sprite }]);
+    setTeam(prev => [...prev, { id, name, types, sprite, abilities }]);
     setSearch("");
     setShowSearch(false);
   }
@@ -275,16 +392,28 @@ export default function TeamPage() {
   }
 
   function clearTeam() {
-    if (confirm("¿Seguro que quieres vaciar el equipo?")) {
-      setTeam([]);
-      localStorage.removeItem("pokemonTeam");
-    }
+    Swal.fire({
+      title: '¿Vaciar equipo?',
+      text: 'Se eliminarán todos los Pokémon de tu equipo',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: darkMode ? '#4b5563' : '#d1d5db',
+      confirmButtonText: 'Sí, vaciar',
+      cancelButtonText: 'Cancelar',
+      background: darkMode ? '#1f2937' : '#ffffff',
+      color: darkMode ? '#f3f4f6' : '#111827',
+    }).then((result) => {
+      if (result.isConfirmed) {
+        setTeam([]);
+        localStorage.removeItem("pokemonTeam");
+      }
+    });
   }
 
   return (
     <main suppressHydrationWarning className={`${darkMode ? "bg-gradient-to-br from-slate-900 via-gray-900 to-slate-900 text-white" : "bg-gradient-to-br from-blue-50 via-white to-purple-50 text-gray-900"} min-h-screen ${isThemeLoaded ? 'transition-colors duration-75' : ''} relative overflow-hidden`}>
       <div className="relative z-10 max-w-6xl mx-auto p-4 sm:p-6 lg:p-8">
-        {/* Header */}
         <div className="flex items-center gap-4 mb-8">
           <Link href="/" className={`p-3 rounded-full ${darkMode ? "bg-gray-800 hover:bg-gray-700" : "bg-white hover:bg-gray-100"} shadow-lg transition-all duration-75 hover:scale-110`}>
             <FaArrowLeft className="text-xl" />
@@ -311,7 +440,6 @@ export default function TeamPage() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Slots del equipo */}
           <div className="lg:col-span-2 space-y-4">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
               {Array.from({ length: 6 }).map((_, index) => {
@@ -355,12 +483,31 @@ export default function TeamPage() {
                             </span>
                           ))}
                         </div>
+                        {pokemon.abilities.length > 0 && (
+                          <div className="mt-2 pt-2 border-t border-gray-200/20">
+                            <p className={`text-[9px] font-bold uppercase tracking-wider mb-1 ${darkMode ? "text-gray-500" : "text-gray-400"}`}>
+                              Habilidades
+                            </p>
+                            <div className="flex flex-wrap gap-1 justify-center">
+                              {pokemon.abilities.map((ability, i) => (
+                                <span 
+                                  key={i} 
+                                  className={`text-[9px] px-2 py-0.5 rounded-full capitalize ${
+                                    darkMode ? "bg-gray-700 text-gray-300" : "bg-gray-100 text-gray-700"
+                                  }`}
+                                >
+                                  {ability}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </>
                     ) : (
                       <button
                         onClick={() => setShowSearch(true)}
                         disabled={team.length >= 6}
-                        className={`w-full h-full min-h-[180px] flex flex-col items-center justify-center gap-2 transition-all duration-300 ${
+                        className={`w-full h-full min-h-[200px] flex flex-col items-center justify-center gap-2 transition-all duration-300 ${
                           team.length >= 6 
                             ? "opacity-50 cursor-not-allowed" 
                             : "cursor-pointer hover:scale-105"
@@ -391,13 +538,63 @@ export default function TeamPage() {
             )}
           </div>
 
-          {/* Panel de análisis */}
           <div className="space-y-4">
             {analysis ? (
               <>
+                {/* 🔧 Sección de Consejos con sugerencias */}
+                <div className={`rounded-2xl p-5 border-2 ${darkMode ? "bg-gradient-to-br from-yellow-500/10 to-orange-500/10 border-yellow-500/30" : "bg-gradient-to-br from-yellow-50 to-orange-50 border-yellow-300"}`}>
+                  <h3 className={`font-bold mb-3 flex items-center gap-2 ${darkMode ? "text-yellow-400" : "text-yellow-700"}`}>
+                    <FaLightbulb className="text-lg" /> Consejos
+                  </h3>
+                  <ul className="space-y-3">
+                    {analysis.tips.map((tip, i) => (
+                      <li key={i} className={`text-sm ${darkMode ? "text-gray-300" : "text-gray-700"}`}>
+                        <p>{tip.text}</p>
+                        {tip.suggestion && (
+                          <div className={`mt-2 flex items-center gap-3 p-2 rounded-lg ${
+                            darkMode ? "bg-gray-800/60" : "bg-white/60"
+                          }`}>
+                            <img 
+                              src={tip.suggestion.sprite} 
+                              alt={tip.suggestion.name}
+                              className="w-12 h-12 object-contain"
+                              onError={(e) => { (e.target as HTMLImageElement).src = '/poke-muñeco.png'; }}
+                            />
+                            <div className="flex-1 min-w-0">
+                              <p className={`font-bold capitalize text-sm ${darkMode ? "text-white" : "text-gray-900"}`}>
+                                {tip.suggestion.name}
+                              </p>
+                              <p className={`text-xs ${darkMode ? "text-gray-400" : "text-gray-600"}`}>
+                                💡 {tip.suggestion.reason}
+                              </p>
+                            </div>
+                            <button
+                              onClick={() => {
+                                // Buscar el Pokémon sugerido y añadirlo
+                                const found = allPokemonList.find(p => p.name === tip.suggestion?.name?.toLowerCase());
+                                if (found) {
+                                  setSearch(tip.suggestion!.name.toLowerCase());
+                                  setShowSearch(true);
+                                }
+                              }}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-75 ${
+                                darkMode 
+                                  ? "bg-pink-500/20 text-pink-400 hover:bg-pink-500/30" 
+                                  : "bg-pink-100 text-pink-700 hover:bg-pink-200"
+                              }`}
+                            >
+                              Ver
+                            </button>
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
                 <div className={`rounded-2xl p-5 border-2 ${darkMode ? "bg-gray-800/80 border-red-500/30" : "bg-white/80 border-red-200"}`}>
                   <h3 className={`font-bold mb-3 flex items-center gap-2 ${darkMode ? "text-red-400" : "text-red-600"}`}>
-                    <FaBolt className="text-lg" /> Debilidades
+                    <FaExclamationTriangle className="text-lg" /> Debilidades
                   </h3>
                   {analysis.weaknesses.length === 0 ? (
                     <p className={`text-sm ${darkMode ? "text-gray-400" : "text-gray-600"}`}>¡Sin debilidades!</p>
@@ -472,7 +669,7 @@ export default function TeamPage() {
                   Añade Pokémon para ver el análisis
                 </p>
                 <p className={`text-sm mt-2 ${darkMode ? "text-gray-500" : "text-gray-500"}`}>
-                  El análisis muestra debilidades, resistencias y cobertura de tu equipo
+                  El análisis muestra debilidades, resistencias, cobertura y consejos
                 </p>
               </div>
             )}
@@ -480,7 +677,6 @@ export default function TeamPage() {
         </div>
       </div>
 
-      {/* Modal de búsqueda */}
       {showSearch && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setShowSearch(false)}>
           <div 
@@ -530,7 +726,7 @@ export default function TeamPage() {
                   return (
                     <button
                       key={p.id}
-                      onClick={() => !isAdded && addPokemon(p.id, p.name, p.types, p.sprite)}
+                      onClick={() => !isAdded && addPokemon(p.id, p.name, p.types, p.sprite, p.abilities)}
                       disabled={isAdded || team.length >= 6}
                       className={`p-3 rounded-xl border-2 transition-all duration-300 ${
                         isAdded
